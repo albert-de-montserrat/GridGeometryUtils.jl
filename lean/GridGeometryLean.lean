@@ -1,3 +1,4 @@
 import GridGeometryLean.Comparisons
 import GridGeometryLean.Convex
+import GridGeometryLean.Segments
 import GridGeometryLean.Vec
