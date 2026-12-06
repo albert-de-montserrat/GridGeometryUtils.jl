@@ -1,1 +1,2 @@
+import GridGeometryLean.Comparisons
 import GridGeometryLean.Vec
