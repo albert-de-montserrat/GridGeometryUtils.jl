@@ -52,7 +52,7 @@ ERROR: ArgumentError: the vertical line through Point{2, Int64}([0, 0]) and Poin
 
 ## Rectangle chords
 
-A chord between two points on the boundary of a [`Rectangle`](@ref) cuts it in two.
+A chord between two distinct points on the boundary of a [`Rectangle`](@ref) cuts it in two.
 [`intersecting_area`](@ref) returns the area of the piece to the **right** of the directed
 chord `p1 → p2`, so swapping the arguments gives the other piece and the two sum to
 `area(r)`.
