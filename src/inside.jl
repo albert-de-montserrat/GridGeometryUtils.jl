@@ -31,7 +31,7 @@ function inside end
 # A point lies within a convex polygon iff it stays on the same side of every edge, with the
 # vertices taken in order around the boundary. The test is blind to the winding direction.
 #
-# Each side is judged by `cross2` divided by `|e| * L`, where `e` is the edge and
+# Each side is judged by `cross2` divided first by `|e|` and then by `L`, where `e` is the edge and
 # `L = max(|e|, |a|, |p|)` is the larger of the edge length and the coordinate magnitudes
 # involved. The quotient is the signed distance of `p` from the edge's line as a fraction of
 # `L`: uniform along the edge, free of the polygon's absolute size when it sits at the origin,
@@ -43,6 +43,7 @@ function inside end
 @inline function _inside_convex(p, vertices::Tuple)
     n = length(vertices)
     𝐩 = coords(p)
+    norm𝐩 = norm(𝐩)
     has_neg = false
     has_pos = false
     for i in eachindex(vertices)
@@ -50,7 +51,7 @@ function inside end
         𝐛 = coords(vertices[i % n + 1])
         len = norm(𝐛 - 𝐚)
         iszero(len) && continue
-        side = cross2(𝐚, 𝐛, 𝐩) / (len * max(len, norm(𝐚), norm(𝐩)))
+        side = (cross2(𝐚, 𝐛, 𝐩) / len) / max(len, norm(𝐚), norm𝐩)
         isquasizero(side) && continue
         has_neg |= side < zero(side)
         has_pos |= side > zero(side)
