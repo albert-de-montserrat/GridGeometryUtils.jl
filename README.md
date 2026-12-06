@@ -204,6 +204,9 @@ julia> @comp 0.1 + 0.2 == 0.3
 true
 ```
 
+Shape predicates measure positions in units of the shape's own size, so their tolerance
+follows the shape however small it is.
+
 ## Formal verification
 
 The `lean/` directory holds Lean 4 + Mathlib proofs of the package's geometric logic. They

@@ -343,3 +343,30 @@ end
     @test_throws "`inside` is not defined" inside(Point(0.0, 0.0, 0.0), Circle((0.0, 0.0), 1.0))
     @test_throws "`inside` is not defined" inside(Point(0.0, 0.0, 0.0), Segment(Point(0, 0), Point(1, 1)))
 end
+
+# Shapes smaller than the absolute tolerance band around zero still have a boundary: the
+# comparisons are relative to the shape's size.
+@testset "small shapes near the origin" begin
+    for T in (Float32, Float64), s in T.((1.0e-5, 1.0e-12, 1.0e-18))
+        box2 = BBox(SA[zero(T), zero(T)], s, s)
+        box3 = BBox(SA[zero(T), zero(T), zero(T)], s, s, s)
+        @test inside(SA[s / 2, s], box2)
+        @test !inside(SA[3s, s / 2], box2)
+        @test !inside(SA[s / 2, -2s], box2)
+        @test inside(SA[s, s / 2, zero(T)], box3)
+        @test !inside(SA[s / 2, s / 2, 3s], box3)
+
+        rect = Rectangle((zero(T), zero(T)), s, s; θ = zero(T))
+        @test inside(Point(s / 2, zero(T)), rect)   # on the boundary
+        @test !inside(Point(3s, zero(T)), rect)
+        tilted = Rectangle((zero(T), zero(T)), s, s; θ = T(π / 4))
+        @test inside(Point(s / 2, zero(T)), tilted)
+        @test !inside(Point(s, zero(T)), tilted)   # in its bounding box, outside the rectangle
+
+        c = Circle((zero(T), zero(T)), s)
+        @test inside(Point(s, zero(T)), c)   # on the boundary
+        @test !inside(Point(s, s), c)        # in its bounding box, outside the circle
+        sph = Sphere((zero(T), zero(T), zero(T)), s)
+        @test !inside(Point(s, s, s), sph)
+    end
+end
