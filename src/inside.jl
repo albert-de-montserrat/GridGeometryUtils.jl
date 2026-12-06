@@ -167,20 +167,5 @@ end
 
 @inline function _inside(p::QueryPoint{2}, hex::Hexagon)
     (; vertices) = hex
-    px, py = p[1], p[2]
-
-    # Ray-casting: count the hexagon edges crossed by a ray cast in the -x direction.
-    iswithin = false
-    j = 6
-    for i in 1:6
-        xi, yi = vertices[1, i], vertices[2, i]
-        xj, yj = vertices[1, j], vertices[2, j]
-        # `yj - yi` cannot vanish once the endpoints straddle `py`, so the division is safe.
-        if gt_r(yi, py) ⊻ gt_r(yj, py)
-            lt_r(px, (xj - xi) * (py - yi) / (yj - yi) + xi) && (iswithin = !iswithin)
-        end
-        j = i
-    end
-
-    return iswithin
+    return _inside_convex(p, ntuple(i -> vertices[:, i], Val(6)))
 end

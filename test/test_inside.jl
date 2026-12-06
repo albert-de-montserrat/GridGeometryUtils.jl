@@ -177,6 +177,19 @@ end
     @test !inside(Point(0.0, 1.8), hex)
 end
 
+@testset "hexagon boundary is inside" begin
+    for θ in (0.0, π / 7, π / 2), T in (Float64, Float32)
+        hex = Hexagon((T(1), T(-2)), T(2); θ = T(θ))
+        v = hex.vertices
+        for i in 1:6
+            j = i % 6 + 1
+            @test inside(Point(v[1, i], v[2, i]), hex)
+            @test inside(Point((v[1, i] + v[1, j]) / 2, (v[2, i] + v[2, j]) / 2), hex)
+            @test !inside(Point(T(1) + 1.01f0 * (v[1, i] - 1), T(-2) + 1.01f0 * (v[2, i] + 2)), hex)
+        end
+    end
+end
+
 @testset "In Rectangle?" begin
     o2 = @SVector([0.0, 0.0])
 
