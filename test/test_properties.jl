@@ -4,10 +4,14 @@
 # and the inputs are kept clear of the tolerance band `1000 * eps(T)`, where the
 # floating-point predicates are entitled to differ from their exact models.
 
-using Random
+# A module keeps the helpers out of the scope shared with the other test files.
+module PropertyTests
+
+using Test, StaticArrays, GridGeometryUtils, Random
 using GridGeometryUtils: isequal_r, lt_r, gt_r, cross2, rotation_matrix
 
 const NCASES = 1000
+const rng = Xoshiro(20261206)
 
 Q(x) = Rational{BigInt}(x)
 exact(v) = (Q(v[1]), Q(v[2]))
@@ -16,7 +20,7 @@ vnorm(v) = hypot(v[1], v[2])
 bignorm(v) = sqrt(BigFloat(v[1])^2 + BigFloat(v[2])^2)
 bigdist(a, b) = bignorm((b[1] - a[1], b[2] - a[2]))
 
-uniform(T, lo, hi) = T(lo + (hi - lo) * rand())
+uniform(T, lo, hi) = T(lo + (hi - lo) * rand(rng))
 randpoint(T, lo, hi) = Point(uniform(T, lo, hi), uniform(T, lo, hi))
 
 # Smallest distance of `p` from the edge lines of the closed polygon `vs`, as a fraction of
@@ -32,20 +36,18 @@ shoelace(vs) = sum(i -> xcross((0, 0), vs[i], vs[i % length(vs) + 1]), eachindex
 polyperimeter(vs) = sum(i -> bigdist(vs[i], vs[i % length(vs) + 1]), eachindex(vs))
 
 @testset "properties mirroring the Lean proofs" begin
-    Random.seed!(20261206)
-
     @testset "$T" for T in (Float64, Float32)
         tol = 1000 * eps(T)
         rtol = sqrt(eps(T))
 
         @testset "comparisons: eqR_symm, trichotomy" begin
-            mag() = T((rand() - 0.5) * 10.0^rand(-6:6))
+            mag() = T((rand(rng) - 0.5) * 10.0^rand(rng, -6:6))
             for _ in 1:NCASES
                 a = mag()
-                b = rand((
+                b = rand(rng, (
                     () -> mag(),
-                    () -> a * (1 + T((rand() - 0.5) * 10.0^-rand(1:9))),
-                    () -> T((rand() - 0.5) * 2 * tol),
+                    () -> a * (1 + T((rand(rng) - 0.5) * 10.0^-rand(rng, 1:9))),
+                    () -> T((rand(rng) - 0.5) * 2 * tol),
                     () -> a,
                 ))()
                 @test isequal_r(a, b) == isequal_r(b, a)
@@ -70,7 +72,7 @@ polyperimeter(vs) = sum(i -> bigdist(vs[i], vs[i % length(vs) + 1]), eachindex(v
         @testset "triangle: insideConvex_tri_iff, at every scale" begin
             tested = 0
             for _ in 1:NCASES
-                base = ntuple(_ -> (2rand() - 1, 2rand() - 1), 4)
+                base = ntuple(_ -> (2rand(rng) - 1, 2rand(rng) - 1), 4)
                 for k in -8:8
                     a, b, c, p = map(q -> Point(T(q[1] * 10.0^k), T(q[2] * 10.0^k)), base)
                     ea, eb, ec, ep = exact.((a, b, c, p))
@@ -107,6 +109,23 @@ polyperimeter(vs) = sum(i -> bigdist(vs[i], vs[i % length(vs) + 1]), eachindex(v
             @test tested ≥ 0.8 * NCASES
         end
 
+        @testset "hexagon: insideConvex_of_mem_hull and its converse" begin
+            tested = 0
+            for _ in 1:NCASES
+                c = randpoint(T, -10, 10)
+                radius = uniform(T, 0.1, 5)
+                hex = Hexagon(c, radius; θ = uniform(T, 0, 2π))
+                p = Point(c[1] + uniform(T, -1.5, 1.5) * radius, c[2] + uniform(T, -1.5, 1.5) * radius)
+                vs = ntuple(i -> exact(hex.vertices[:, i]), 6)
+                ep = exact(p)
+                clearance(ep, vs) ≥ 1.0e-3 || continue
+                signs = ntuple(i -> xcross(vs[i], vs[i % 6 + 1], ep) > 0, 6)
+                @test inside(p, hex) == (all(signs) || !any(signs))
+                tested += 1
+            end
+            @test tested ≥ 0.8 * NCASES
+        end
+
         @testset "chord areas: chordArea_compl, chordArea_self" begin
             # The point at boundary parameter `s` of `r`, mapped from the frame of `r`.
             function world(r, s)
@@ -119,12 +138,12 @@ polyperimeter(vs) = sum(i -> bigdist(vs[i], vs[i % length(vs) + 1]), eachindex(v
             end
             randrect() = Rectangle(
                 (uniform(T, -2, 2), uniform(T, -2, 2)), uniform(T, 0.5, 3), uniform(T, 0.5, 3);
-                θ = rand() < 0.25 ? rand((0, π / 2, π)) : uniform(T, 0, 2π),
+                θ = rand(rng) < 0.25 ? rand(rng, (0, π / 2, π)) : uniform(T, 0, 2π),
             )
             tested = 0
             for _ in 1:NCASES
                 r = randrect()
-                s1, s2 = 4rand(), 4rand()
+                s1, s2 = 4rand(rng), 4rand(rng)
                 min(abs(s1 - s2), 4 - abs(s1 - s2)) ≥ 1.0e-2 || continue
                 p1, p2 = world(r, s1), world(r, s2)
                 @test intersecting_area(p1, p2, r) + intersecting_area(p2, p1, r) ≈ area(r)
@@ -193,3 +212,5 @@ polyperimeter(vs) = sum(i -> bigdist(vs[i], vs[i % length(vs) + 1]), eachindex(v
         end
     end
 end
+
+end # module PropertyTests
