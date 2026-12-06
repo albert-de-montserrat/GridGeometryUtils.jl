@@ -1,3 +1,4 @@
+import GridGeometryLean.Areas
 import GridGeometryLean.BoundaryArea
 import GridGeometryLean.Comparisons
 import GridGeometryLean.Convex
