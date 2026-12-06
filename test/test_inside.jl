@@ -13,6 +13,48 @@
         @test !inside(SA[1.0, 4.1], box)
     end
 
+    @testset "far from the origin" begin
+        for T in (Float64, Float32)
+            o = T(1e4)
+            box2 = BBox(SA[o, o], T(1), T(1))
+            box3 = BBox(SA[o, o, o], T(1), T(1), T(1))
+            far = nextfloat(o + T(1))   # one ulp beyond the far edge
+            @test inside(SA[far, o], box2)
+            @test inside(SA[o, far], box2)
+            @test !inside(SA[o + T(5), o], box2)
+            @test !inside(SA[o, o + T(5)], box2)
+            @test inside(SA[far, o, o], box3)
+            @test inside(SA[o, far, o], box3)
+            @test inside(SA[o, o, far], box3)
+            @test !inside(SA[o + T(5), o, o], box3)
+            @test !inside(SA[o, o + T(5), o], box3)
+            @test !inside(SA[o, o, o + T(5)], box3)
+        end
+    end
+
+    @testset "far from the origin, near edges" begin
+        for T in (Float64, Float32)
+            o = T(1e4)
+            near = prevfloat(o)   # one ulp before the near edge
+            box2 = BBox(SA[o, o], T(1), T(1))
+            box3 = BBox(SA[o, o, o], T(1), T(1), T(1))
+            @test inside(SA[near, o], box2)
+            @test inside(SA[o, near], box2)
+            @test !inside(SA[o - T(5), o], box2)
+            @test !inside(SA[o, o - T(5)], box2)
+            @test inside(SA[near, o, o], box3)
+            @test inside(SA[o, near, o], box3)
+            @test inside(SA[o, o, near], box3)
+            @test !inside(SA[o - T(5), o, o], box3)
+            @test !inside(SA[o, o - T(5), o], box3)
+            @test !inside(SA[o, o, o - T(5)], box3)
+
+            c = Circle((o, T(5)), o)   # touches the origin
+            @test inside(Point(T(-1e-12), T(5)), c)
+            @test !inside(Point(T(-1), T(5)), c)
+        end
+    end
+
     @testset "3D" begin
         # `l`, `h` and `d` are the extents along x, y and z respectively.
         box = BBox(SA[0.0, 0.0, 0.0], 2, 4, 3)   # x ∈ [0,2], y ∈ [0,4], z ∈ [0,3]
@@ -54,6 +96,52 @@ end
     reversed = Triangle(Point(0.0, 0.0), Point(0.0, 1.0), Point(1.0, 0.0))
     @test inside(Point(0.1, 0.1), reversed)
     @test !inside(Point(0.9, 0.9), reversed)
+
+    @test @inferred(inside(Point(0.1f0, 0.1f0), Triangle(Point(0.0f0, 0.0f0), Point(1.0f0, 0.0f0), Point(0.0f0, 1.0f0))))
+end
+
+@testset "convex containment scales with geometry" begin
+    for s in (1.0e-9, 1.0e-7, 1.0, 1.0e7)
+        t = Triangle(Point(0.0, 0.0), Point(s, 0.0), Point(0.0, s))
+        @test inside(Point(s / 4, s / 4), t)
+        @test inside(Point(s / 2, s / 2), t)          # on the hypotenuse
+        @test !inside(Point(5s, 5s), t)
+        @test !inside(Point(-3s, -3s), t)
+
+        trap = Trapezoid((0.0, 0.0), 2s, 3s, 4s)
+        @test inside(Point(s, s), trap)
+        @test inside(Point(3.5s, s), trap)            # on the slanted leg
+        @test !inside(Point(3.6s, s), trap)
+        @test !inside(Point(-3s, -3s), trap)
+    end
+end
+
+@testset "points within round-off outside a vertex are inside" begin
+    # Offsets of about `eps` relative to the shape put the point on the boundary up to
+    # round-off, however close it lies to a vertex.
+    for T in (Float64, Float32)
+        o = T(0.1)
+        t = Triangle(Point(o, o), Point(o + 1, o), Point(o, o + 1))
+        @test inside(Point(o, prevfloat(o)), t)
+        @test inside(Point(prevfloat(o), o), t)
+        @test inside(Point(o + 1, prevfloat(o)), t)
+        @test inside(Point(o + T(0.5), prevfloat(o)), t)
+        @test !inside(Point(o, o - T(0.01)), t)
+
+        trap = Trapezoid((o, o), one(T), one(T), T(1.5))
+        @test inside(Point(o, prevfloat(o)), trap)
+        @test inside(Point(prevfloat(o), o), trap)
+        @test inside(Point(prevfloat(o), o + 1), trap)
+        @test !inside(Point(o - T(0.01), o), trap)
+    end
+end
+
+@testset "collinear triangle contains only its segment" begin
+    t = Triangle(Point(0.0, 0.0), Point(1.0, 0.0), Point(2.0, 0.0))
+    @test inside(Point(1.5, 0.0), t)
+    @test !inside(Point(5.0, 0.0), t)
+    @test !inside(Point(-1.0, 0.0), t)
+    @test !inside(Point(1.0, 0.1), t)
 end
 
 @testset "In Trapezoid?" begin
@@ -129,6 +217,33 @@ end
     @test !inside(Point(2.1, 0.0), hex)
     @test inside(Point(0.0, 1.7), hex)    # towards an edge midpoint, inradius √3 ≈ 1.732
     @test !inside(Point(0.0, 1.8), hex)
+end
+
+@testset "hexagon boundary is inside" begin
+    for R in (2.0, 1.0e-3), θ in range(0, 2π; length = 361), T in (Float64, Float32)
+        hex = Hexagon((T(1), T(-2)), T(R); θ = T(θ))
+        v = hex.vertices
+        for i in 1:6
+            j = i % 6 + 1
+            @test inside(Point(v[1, i], v[2, i]), hex)
+            @test inside(Point((v[1, i] + v[1, j]) / 2, (v[2, i] + v[2, j]) / 2), hex)
+            # The tolerance band (about 1000 eps(T) times the coordinate scale) exceeds a 1% overshoot
+            # of the tiny hexagon in Float32, which therefore cannot be told apart from the boundary.
+            (T === Float64 || R > 1) &&
+                @test !inside(Point(T(1) + T(1.01) * (v[1, i] - 1), T(-2) + T(1.01) * (v[2, i] + 2)), hex)
+        end
+    end
+end
+
+@testset "triangle edge midpoints away from the origin" begin
+    for T in (Float64, Float32)
+        a, b, c = Point(T(1), T(1)), Point(T(1) + T(1.0e-3), T(1)), Point(T(1), T(1) + T(1.0e-3))
+        tri = Triangle(a, b, c)
+        for (u, w) in ((a, b), (b, c), (c, a))
+            @test inside(Point((u[1] + w[1]) / 2, (u[2] + w[2]) / 2), tri)
+        end
+        @test !inside(Point(T(1) + T(1.0e-3), T(1) + T(1.0e-3)), tri)
+    end
 end
 
 @testset "In Rectangle?" begin

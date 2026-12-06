@@ -203,3 +203,16 @@ false
 julia> @comp 0.1 + 0.2 == 0.3
 true
 ```
+
+## Formal verification
+
+The `lean/` directory holds Lean 4 + Mathlib proofs of the package's geometric logic. They
+model the vector primitives, the tolerance predicates, convex-polygon containment, segment
+crossing, rectangle chord areas and the shape area formulas over exact real arithmetic.
+Randomized property tests in `test/test_properties.jl` mirror these statements for the
+Julia implementation. The proofs do not cover floating-point rounding: they establish the
+algorithms, not the behavior of `Float64` arithmetic. To check them:
+
+```sh
+cd lean && lake exe cache get && lake build
+```

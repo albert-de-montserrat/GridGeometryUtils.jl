@@ -102,6 +102,12 @@ end
     @testset "rejected input" begin
         @test_throws "does not lie on the boundary" intersecting_area(Point(0.0, 0.0), Point(1.0, 0.0), RECT)
         @test_throws "does not lie on the boundary" intersecting_area(Point(-1.0, 0.0), Point(5.0, 0.0), RECT)
+        # Coincident endpoints do not divide the rectangle into two pieces.
+        @test_throws "chord endpoints coincide" intersecting_area(Point(1.0, 0.0), Point(1.0, 0.0), RECT)
+        # Endpoints meeting across the corner where the boundary parameter wraps: the second
+        # point is on the left edge, within tolerance in parameter but not in coordinates.
+        @test_throws "chord endpoints coincide" intersecting_area(
+            Point(-1.0, -2.0), Point(-1.0, -2.0 + 5.0e-13), RECT)
     end
 
     @testset "rotated rectangle" begin

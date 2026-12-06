@@ -29,18 +29,42 @@ function inside end
 )
 
 # A point lies within a convex polygon iff it stays on the same side of every edge, with the
-# vertices taken in order around the boundary. A vanishing cross product puts the point on an
-# edge, which counts as inside. The test is blind to the winding direction.
+# vertices taken in order around the boundary. The test is blind to the winding direction.
+#
+# Each side is judged by `cross2` divided first by `|e|` and then by `L`, where `e` is the edge and
+# `L = max(|e|, |a|, |p|)` is the larger of the edge length and the coordinate magnitudes
+# involved. The quotient is the signed distance of `p` from the edge's line as a fraction of
+# `L`: uniform along the edge, free of the polygon's absolute size when it sits at the origin,
+# and not smaller than the round-off of the cross product, which grows with the coordinates.
+# Zero-length edges carry no side and are skipped. When every edge reads zero within the
+# tolerance (the vertices and `p` are collinear, or nearly so for a sliver polygon), `p` is
+# inside iff it lies within the bounding box of the vertices, which for collinear vertices is
+# the segment they span.
 @inline function _inside_convex(p, vertices::Tuple)
     n = length(vertices)
+    𝐩 = coords(p)
+    norm𝐩 = norm(𝐩)
     has_neg = false
     has_pos = false
     for i in eachindex(vertices)
-        d = cross2(vertices[i], vertices[i % n + 1], p)
-        has_neg |= lt_r(d, zero(d))
-        has_pos |= gt_r(d, zero(d))
+        𝐚 = coords(vertices[i])
+        𝐛 = coords(vertices[i % n + 1])
+        len = norm(𝐛 - 𝐚)
+        iszero(len) && continue
+        side = (cross2(𝐚, 𝐛, 𝐩) / len) / max(len, norm(𝐚), norm𝐩)
+        isquasizero(side) && continue
+        has_neg |= side < zero(side)
+        has_pos |= side > zero(side)
     end
-    return !(has_neg && has_pos)
+    (has_neg || has_pos) && return !(has_neg && has_pos)
+    return _inside_vertex_bbox(𝐩, vertices)
+end
+
+# Inclusive test of `𝐩` against the axis-aligned bounding box of `vertices`.
+@inline function _inside_vertex_bbox(𝐩, vertices::Tuple)
+    xmin, xmax = extrema(v -> coords(v)[1], vertices)
+    ymin, ymax = extrema(v -> coords(v)[2], vertices)
+    return leq_r(xmin, 𝐩[1]) && leq_r(𝐩[1], xmax) && leq_r(ymin, 𝐩[2]) && leq_r(𝐩[2], ymax)
 end
 
 # Objects carrying a bounding box are rejected cheaply before the exact test runs.
@@ -54,10 +78,14 @@ end
     (; origin, h, l) = box
     px, py = p[1], p[2]
     ox, oy = origin[1], origin[2]
-    @comp px < ox && return false
-    @comp py < oy && return false
-    @comp px > ox + l && return false
-    @comp py > oy + h && return false
+    # Each edge is tested against both scales: relative to its coordinate (`ox`, `ox + l`), and
+    # relative to the extent `l`, via the offset from the origin. A point is rejected only if
+    # both tests say it is outside, so round-off in the coordinate (far from the origin) and an
+    # edge near zero are both tolerated.
+    (@comp px < ox) && (@comp (px - ox) + l < l) && return false
+    (@comp py < oy) && (@comp (py - oy) + h < h) && return false
+    (@comp px > ox + l) && (@comp px - ox > l) && return false
+    (@comp py > oy + h) && (@comp py - oy > h) && return false
     return true
 end
 
@@ -65,12 +93,12 @@ end
     (; origin, h, l, d) = box
     px, py, pz = p[1], p[2], p[3]
     ox, oy, oz = origin[1], origin[2], origin[3]
-    @comp px < ox && return false
-    @comp py < oy && return false
-    @comp pz < oz && return false
-    @comp px > ox + l && return false
-    @comp py > oy + h && return false
-    @comp pz > oz + d && return false
+    (@comp px < ox) && (@comp (px - ox) + l < l) && return false
+    (@comp py < oy) && (@comp (py - oy) + h < h) && return false
+    (@comp pz < oz) && (@comp (pz - oz) + d < d) && return false
+    (@comp px > ox + l) && (@comp px - ox > l) && return false
+    (@comp py > oy + h) && (@comp py - oy > h) && return false
+    (@comp pz > oz + d) && (@comp pz - oz > d) && return false
     return true
 end
 
@@ -147,20 +175,5 @@ end
 
 @inline function _inside(p::QueryPoint{2}, hex::Hexagon)
     (; vertices) = hex
-    px, py = p[1], p[2]
-
-    # Ray-casting: count the hexagon edges crossed by a ray cast in the -x direction.
-    iswithin = false
-    j = 6
-    for i in 1:6
-        xi, yi = vertices[1, i], vertices[2, i]
-        xj, yj = vertices[1, j], vertices[2, j]
-        # `yj - yi` cannot vanish once the endpoints straddle `py`, so the division is safe.
-        if gt_r(yi, py) ⊻ gt_r(yj, py)
-            lt_r(px, (xj - xi) * (py - yi) / (yj - yi) + xi) && (iswithin = !iswithin)
-        end
-        j = i
-    end
-
-    return iswithin
+    return _inside_convex(p, ntuple(i -> vertices[:, i], Val(6)))
 end

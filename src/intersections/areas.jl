@@ -18,9 +18,12 @@ end
     intersecting_area(s::Segment{2}, r::Rectangle) -> Real
 
 Area of the part of the rectangle `r` lying to the **right** of the directed chord running
-from `p1` to `p2`. Both points must lie on the boundary of `r`; the two pieces the chord
-cuts `r` into are therefore obtained by swapping the arguments, and their areas sum to
-`area(r)`.
+from `p1` to `p2`. Both points must lie on the boundary of `r` and be distinct; the two
+pieces the chord cuts `r` into are therefore obtained by swapping the arguments, and their
+areas sum to `area(r)`.
+
+Throws an `ArgumentError` if either point does not lie on the boundary, or if the two
+points coincide.
 
 # Examples
 ```jldoctest
@@ -44,6 +47,11 @@ true
 function intersecting_area(p1, p2, r::Rectangle)
     s1 = boundary_param(p1, r)
     s2 = boundary_param(p2, r)
+    # The parameter is periodic with period 4, so endpoints meeting across the starting corner
+    # are as close as `4 - |s1 - s2|`.
+    Δ = abs(s1 - s2)
+    isequal_r(min(Δ, 4 - Δ), zero(Δ)) &&
+        throw(ArgumentError("chord endpoints coincide; the chord does not divide the rectangle"))
     # Walking counter-clockwise from `p1` to `p2` traces the piece to the right of the
     # chord; wrapping past the starting corner keeps that walk in one direction.
     s2 < s1 && (s2 += 4)
@@ -55,8 +63,7 @@ function intersecting_area(p1, p2, r::Rectangle)
 
     prev = q1
     acc = zero(cross2(prev, prev))
-    # Keep the loop index an integer. Converting the runtime Float32 parameter to Int
-    # introduces unsupported boxing in Metal kernels.
+    # The corners passed are those whose index lies strictly between the two parameters.
     for s in 1:7
         s <= s1 && continue
         s >= s2 && continue

@@ -1,0 +1,26 @@
+name: Lean
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+# Cancel redundant CI runs automatically
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Reject unfinished proofs
+        working-directory: lean
+        run: "! grep -rnE '\\b(sorry|admit|axiom)\\b' GridGeometryLean GridGeometryLean.lean"
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          axiom-audit: true

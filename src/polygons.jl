@@ -244,10 +244,10 @@ function Hexagon(center::Tuple{Vararg{Number, 2}}, radius::Number; θ::Number = 
         ntuple(i -> SVector(center[1] + radius * cos(α[i]), center[2] + radius * sin(α[i])), Val(6))...
     )
 
-    lbox = maximum(vertices[1, :]) - minimum(vertices[1, :])
-    hbox = maximum(vertices[2, :]) - minimum(vertices[2, :])
-    origin_bbox = center .+ @SVector [-lbox / 2, -hbox / 2]
-    box = BBox(origin_bbox, lbox, hbox)
+    # The box is anchored at the extreme vertex coordinates so that no vertex lies outside it by
+    # more than the rounding of `x - origin` against the extent.
+    xmin, ymin = minimum(vertices[1, :]), minimum(vertices[2, :])
+    box = BBox(SVector(xmin, ymin), maximum(vertices[1, :]) - xmin, maximum(vertices[2, :]) - ymin)
 
     center_promoted = Point(ntuple(ix -> T(center[ix]), Val(2))...)
     return Hexagon{T}(center_promoted, promote(radius, sinθ, cosθ)..., box, vertices)
