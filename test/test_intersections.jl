@@ -157,3 +157,15 @@ end
         @test intersecting_area(Point(9.0, -6.0), Point(10.0, -7.0), r) == 0.5
     end
 end
+
+# The comparisons are relative to the rectangle's size, so a cut is found however small the
+# rectangle is, also inside the absolute tolerance band around zero.
+@testset "intersecting_area on small rectangles" begin
+    for T in (Float32, Float64), s in T.((1, 1.0e-2, 1.0e-4, 1.0e-6, 1.0e-14, 1.0e-18))
+        r = Rectangle((zero(T), zero(T)), s, s; θ = zero(T))
+        y = -s / 2 + T(0.3) * s
+        @test intersecting_area(Point(-s / 2, y), Point(s / 2, y), r) / area(r) ≈ T(0.3)
+        @test boundary_param(Point(s / 2, y), r) ≈ T(1.3)
+        @test boundary_param(Point(-s / 2, -s / 2), r) == 0
+    end
+end

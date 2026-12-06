@@ -79,26 +79,35 @@ end
     px, py = p[1], p[2]
     ox, oy = origin[1], origin[2]
     # Each edge is tested against both scales: relative to its coordinate (`ox`, `ox + l`), and
-    # relative to the extent `l`, via the offset from the origin. A point is rejected only if
-    # both tests say it is outside, so round-off in the coordinate (far from the origin) and an
-    # edge near zero are both tolerated.
-    (@comp px < ox) && (@comp (px - ox) + l < l) && return false
-    (@comp py < oy) && (@comp (py - oy) + h < h) && return false
-    (@comp px > ox + l) && (@comp px - ox > l) && return false
-    (@comp py > oy + h) && (@comp py - oy > h) && return false
+    # in units of the extent `l`. A point is rejected only if both tests say it is outside, so
+    # round-off in the coordinate (far from the origin) and an edge near zero are both
+    # tolerated, while a box smaller than the tolerance near zero still has a boundary.
+    _outside(px, ox, ox + l, l) && return false
+    _outside(py, oy, oy + h, h) && return false
     return true
+end
+
+# `x` is outside `[lo, hi]`, an interval of length `len`, by more than round-off: relative to the
+# coordinates, with no absolute band near zero, and in units of `len`.
+@inline function _outside(x, lo, hi, len)
+    t = (x - lo) / len
+    return (_lt_rel(x, lo) && lt_r(t, zero(t))) || (_lt_rel(hi, x) && gt_r(t, one(t)))
+end
+
+# `a < b` by more than a tolerance relative to the larger operand. Unlike `lt_r` there is no
+# absolute band near zero, which has no scale to compare against.
+@inline function _lt_rel(a, b)
+    a, b = promote(a, b)
+    return a < b && b - a ≥ TOL_FACTOR * eps(typeof(a)) * max(abs(a), abs(b))
 end
 
 @inline function inside(p::QueryPoint{3}, box::BBox{3})
     (; origin, h, l, d) = box
     px, py, pz = p[1], p[2], p[3]
     ox, oy, oz = origin[1], origin[2], origin[3]
-    (@comp px < ox) && (@comp (px - ox) + l < l) && return false
-    (@comp py < oy) && (@comp (py - oy) + h < h) && return false
-    (@comp pz < oz) && (@comp (pz - oz) + d < d) && return false
-    (@comp px > ox + l) && (@comp px - ox > l) && return false
-    (@comp py > oy + h) && (@comp py - oy > h) && return false
-    (@comp pz > oz + d) && (@comp pz - oz > d) && return false
+    _outside(px, ox, ox + l, l) && return false
+    _outside(py, oy, oy + h, h) && return false
+    _outside(pz, oz, oz + d, d) && return false
     return true
 end
 
@@ -155,7 +164,9 @@ end
     iszero(sinθ) && return true
 
     𝐱′ = rotation_matrix(sinθ, cosθ) * (coords(p) - coords(center))
-    return leq_r(abs(𝐱′[1]), l / 2) && leq_r(abs(𝐱′[2]), h / 2)
+    # in units of the sides, so that the tolerance follows the rectangle's size
+    half = one(eltype(𝐱′)) / 2
+    return leq_r(abs(𝐱′[1]) / l, half) && leq_r(abs(𝐱′[2]) / h, half)
 end
 
 @inline function _inside(p::QueryPoint{2}, ellipse::Ellipse)
@@ -170,7 +181,8 @@ end
 @inline function _inside(p::QueryPoint, sphere::Union{Circle, Sphere})
     (; center, radius) = sphere
     𝐱 = coords(p) - coords(center)
-    return leq_r(sum(abs2, 𝐱), radius^2)
+    # in units of the radius, so that the tolerance follows the sphere's size
+    return leq_r(sum(abs2, 𝐱) / radius^2, one(eltype(𝐱)))
 end
 
 @inline function _inside(p::QueryPoint{2}, hex::Hexagon)

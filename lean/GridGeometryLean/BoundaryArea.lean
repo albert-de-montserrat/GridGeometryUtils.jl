@@ -28,8 +28,10 @@ noncomputable def pointOf (l h s : ℝ) : P2 :=
   else if s < 3 then (l / 2 - (s - 2) * l, h / 2)
   else (-l / 2, h / 2 - (s - 3) * h)
 
--- models `boundary_param(p, r)`, src/intersections/intersections.jl, with `p` in the frame of
--- `r` and exact comparisons; off the boundary, where Julia throws, it is `0`
+-- `boundary_param(p, r)`, src/intersections/intersections.jl, with `p` in the frame of `r`
+-- and exact comparisons, stated in coordinates; off the boundary, where Julia throws, it is
+-- `0`. `bparamUnit` is the computation as Julia performs it, in units of the sides, and
+-- equals this one (`bparamUnit_eq`).
 noncomputable def bparam (l h : ℝ) (p : P2) : ℝ :=
   let ox := -l / 2
   let oy := -h / 2
@@ -40,6 +42,44 @@ noncomputable def bparam (l h : ℝ) (p : P2) : ℝ :=
   else if withinx ∧ p.2 = oy + h then 2 + (ox + l - p.1) / l
   else if withiny ∧ p.1 = ox then 3 + (oy + h - p.2) / h
   else 0
+
+-- models `boundary_param(p, r)`, src/intersections/intersections.jl: the point in units of
+-- the sides, `u, v ∈ [0, 1]` on the rectangle, compared exactly
+noncomputable def bparamUnit (l h : ℝ) (p : P2) : ℝ :=
+  let u := p.1 / l + 1 / 2
+  let v := p.2 / h + 1 / 2
+  let withinx := 0 ≤ u ∧ u ≤ 1
+  let withiny := 0 ≤ v ∧ v ≤ 1
+  if withinx ∧ v = 0 then u
+  else if withiny ∧ u = 1 then 1 + v
+  else if withinx ∧ v = 1 then 3 - u
+  else if withiny ∧ u = 0 then 4 - v
+  else 0
+
+/-- Measuring in units of a positive side: the conditions on the scaled coordinate. -/
+theorem unit_iff {s : ℝ} (hs : 0 < s) (z : ℝ) :
+    (0 ≤ z / s + 1 / 2 ↔ -s / 2 ≤ z) ∧ (z / s + 1 / 2 ≤ 1 ↔ z ≤ -s / 2 + s) ∧
+      (z / s + 1 / 2 = 0 ↔ z = -s / 2) ∧ (z / s + 1 / 2 = 1 ↔ z = -s / 2 + s) := by
+  have e : z / s + 1 / 2 = (z + s / 2) / s := by field_simp
+  rw [e]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [le_div_iff₀ hs]; constructor <;> intro H <;> linarith
+  · rw [div_le_one hs]; constructor <;> intro H <;> linarith
+  · rw [div_eq_zero_iff]; constructor
+    · rintro (H | H) <;> linarith
+    · intro H; left; linarith
+  · rw [div_eq_one_iff_eq hs.ne']; constructor <;> intro H <;> linarith
+
+/-- For positive sides, computing in units of the sides gives the same parameter. -/
+theorem bparamUnit_eq {l h : ℝ} (hl : 0 < l) (hh : 0 < h) (p : P2) :
+    bparamUnit l h p = bparam l h p := by
+  obtain ⟨x, y⟩ := p
+  obtain ⟨x0, x1, xz, xo⟩ := unit_iff hl x
+  obtain ⟨y0, y1, yz, yo⟩ := unit_iff hh y
+  simp only [bparamUnit, bparam, x0, x1, xz, xo, y0, y1, yz, yo]
+  have hl' := hl.ne'
+  have hh' := hh.ne'
+  split_ifs <;> field_simp <;> ring
 
 /-- `p` lies on the boundary of the rectangle `[-l/2, l/2] × [-h/2, h/2]`. -/
 def OnBoundary (l h : ℝ) (p : P2) : Prop :=

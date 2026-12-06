@@ -50,17 +50,20 @@ See also [`intersecting_boundary`](@ref) and [`intersecting_area`](@ref).
 function boundary_param(p, r::Rectangle)
     (; l, h) = r
     px, py = local_coords(p, r)
-    ox, oy = -l / 2, -h / 2
+    # Position in units of the sides, `[0, 1]` on the rectangle: the comparisons then hold to a
+    # tolerance relative to the rectangle's size, however small it is.
+    half = one(px) / 2
+    u, v = px / l + half, py / h + half
 
-    withinx = geq_r(px, ox) && leq_r(px, ox + l)
-    withiny = geq_r(py, oy) && leq_r(py, oy + h)
+    withinx = geq_r(u, zero(u)) && leq_r(u, one(u))
+    withiny = geq_r(v, zero(v)) && leq_r(v, one(v))
 
     # Ordered so that each corner is reached by the earlier of the two edges meeting there,
     # which keeps the parameter of a corner single-valued.
-    withinx && isequal_r(py, oy) && return (px - ox) / l
-    withiny && isequal_r(px, ox + l) && return 1 + (py - oy) / h
-    withinx && isequal_r(py, oy + h) && return 2 + (ox + l - px) / l
-    withiny && isequal_r(px, ox) && return 3 + (oy + h - py) / h
+    withinx && isequal_r(v, zero(v)) && return u
+    withiny && isequal_r(u, one(u)) && return 1 + v
+    withinx && isequal_r(v, one(v)) && return 3 - u
+    withiny && isequal_r(u, zero(u)) && return 4 - v
 
     throw(ArgumentError("point does not lie on the boundary of the rectangle"))
 end

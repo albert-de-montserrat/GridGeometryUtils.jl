@@ -29,6 +29,13 @@ Near zero there is no meaningful relative scale, so operands that are both withi
 absolute `1000 * eps` of zero compare equal; [`GridGeometryUtils.isquasizero`](@ref) is that
 test on its own.
 
+That band would make any shape smaller than it indistinguishable from a point, so the shape
+predicates do not compare raw coordinates against it. [`inside`](@ref) for boxes,
+rectangles, ellipses, circles, spheres, segments and convex polygons, and
+[`boundary_param`](@ref) and [`intersecting_area`](@ref), measure positions in units of the
+shape's own size (its sides, semi-axes, radius or edge lengths). Their tolerance is
+therefore relative to the shape, however small it is.
+
 The ordering comparisons [`GridGeometryUtils.lt_r`](@ref) and its siblings follow from it:
 values that compare equal are neither strictly less nor strictly greater, and are both `≤`
 and `≥`.
