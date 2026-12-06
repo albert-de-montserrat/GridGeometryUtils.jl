@@ -23,4 +23,5 @@ jobs:
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: lean
-          check-reservoir-eligibility: false
+          axiom-audit: true
+          axiom-audit-root: GG
