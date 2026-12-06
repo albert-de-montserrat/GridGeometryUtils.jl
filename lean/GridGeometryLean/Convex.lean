@@ -7,7 +7,8 @@ import Mathlib
 `insideConvexε` is the same-side edge test with an absolute tolerance `ε` on each raw edge
 cross product; it is unsound both for small polygons and for collinear vertices.
 `insideConvex` is the test in exact arithmetic with the bounding-box fallback for collinear
-vertices, where normalizing the cross products by squared edge lengths changes no sign.
+vertices, where normalizing each cross product by the positive factor `|e| * L` (edge length times a
+coordinate scale) changes no sign.
 It is sound for every convex polygon given in boundary order, and exact for triangles,
 degenerate or not. -/
 

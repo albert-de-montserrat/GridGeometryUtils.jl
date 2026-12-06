@@ -31,12 +31,15 @@ function inside end
 # A point lies within a convex polygon iff it stays on the same side of every edge, with the
 # vertices taken in order around the boundary. The test is blind to the winding direction.
 #
-# Each side is judged by `cross2` divided by the squared edge length, i.e. the signed distance
-# of `p` from the edge's line as a fraction of the edge length, so the tolerance is the same
-# all along the edge and does not depend on the size of the polygon. Zero-length edges carry
-# no side and are skipped. When every edge reads zero within the tolerance (the vertices and
-# `p` are collinear, or nearly so for a sliver polygon), `p` is inside iff it lies within the
-# bounding box of the vertices, which for collinear vertices is the segment they span.
+# Each side is judged by `cross2` divided by `|e| * L`, where `e` is the edge and
+# `L = max(|e|, |a|, |p|)` is the larger of the edge length and the coordinate magnitudes
+# involved. The quotient is the signed distance of `p` from the edge's line as a fraction of
+# `L`: uniform along the edge, free of the polygon's absolute size when it sits at the origin,
+# and not smaller than the round-off of the cross product, which grows with the coordinates.
+# Zero-length edges carry no side and are skipped. When every edge reads zero within the
+# tolerance (the vertices and `p` are collinear, or nearly so for a sliver polygon), `p` is
+# inside iff it lies within the bounding box of the vertices, which for collinear vertices is
+# the segment they span.
 @inline function _inside_convex(p, vertices::Tuple)
     n = length(vertices)
     𝐩 = coords(p)
@@ -45,9 +48,9 @@ function inside end
     for i in eachindex(vertices)
         𝐚 = coords(vertices[i])
         𝐛 = coords(vertices[i % n + 1])
-        scale = sum(abs2, 𝐛 - 𝐚)
-        iszero(scale) && continue
-        side = cross2(𝐚, 𝐛, 𝐩) / scale
+        len = norm(𝐛 - 𝐚)
+        iszero(len) && continue
+        side = cross2(𝐚, 𝐛, 𝐩) / (len * max(len, norm(𝐚), norm(𝐩)))
         isquasizero(side) && continue
         has_neg |= side < zero(side)
         has_pos |= side > zero(side)

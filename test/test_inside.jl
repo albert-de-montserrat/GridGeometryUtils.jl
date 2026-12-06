@@ -178,15 +178,29 @@ end
 end
 
 @testset "hexagon boundary is inside" begin
-    for R in (2.0,), θ in range(0, 2π; length = 361), T in (Float64, Float32)
+    for R in (2.0, 1.0e-3), θ in range(0, 2π; length = 361), T in (Float64, Float32)
         hex = Hexagon((T(1), T(-2)), T(R); θ = T(θ))
         v = hex.vertices
         for i in 1:6
             j = i % 6 + 1
             @test inside(Point(v[1, i], v[2, i]), hex)
             @test inside(Point((v[1, i] + v[1, j]) / 2, (v[2, i] + v[2, j]) / 2), hex)
-            @test !inside(Point(T(1) + T(1.01) * (v[1, i] - 1), T(-2) + T(1.01) * (v[2, i] + 2)), hex)
+            # The tolerance band (about 1000 eps(T) times the coordinate scale) exceeds a 1% overshoot
+            # of the tiny hexagon in Float32, which therefore cannot be told apart from the boundary.
+            (T === Float64 || R > 1) &&
+                @test !inside(Point(T(1) + T(1.01) * (v[1, i] - 1), T(-2) + T(1.01) * (v[2, i] + 2)), hex)
         end
+    end
+end
+
+@testset "triangle edge midpoints away from the origin" begin
+    for T in (Float64, Float32)
+        a, b, c = Point(T(1), T(1)), Point(T(1) + T(1.0e-3), T(1)), Point(T(1), T(1) + T(1.0e-3))
+        tri = Triangle(a, b, c)
+        for (u, w) in ((a, b), (b, c), (c, a))
+            @test inside(Point((u[1] + w[1]) / 2, (u[2] + w[2]) / 2), tri)
+        end
+        @test !inside(Point(T(1) + T(1.0e-3), T(1) + T(1.0e-3)), tri)
     end
 end
 
