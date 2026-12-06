@@ -13,6 +13,25 @@
         @test !inside(SA[1.0, 4.1], box)
     end
 
+    @testset "far from the origin" begin
+        for T in (Float64, Float32)
+            o = T(1e4)
+            box2 = BBox(SA[o, o], T(1), T(1))
+            box3 = BBox(SA[o, o, o], T(1), T(1), T(1))
+            far = nextfloat(o + T(1))   # one ulp beyond the far edge
+            @test inside(SA[far, o], box2)
+            @test inside(SA[o, far], box2)
+            @test !inside(SA[o + T(5), o], box2)
+            @test !inside(SA[o, o + T(5)], box2)
+            @test inside(SA[far, o, o], box3)
+            @test inside(SA[o, far, o], box3)
+            @test inside(SA[o, o, far], box3)
+            @test !inside(SA[o + T(5), o, o], box3)
+            @test !inside(SA[o, o + T(5), o], box3)
+            @test !inside(SA[o, o, o + T(5)], box3)
+        end
+    end
+
     @testset "3D" begin
         # `l`, `h` and `d` are the extents along x, y and z respectively.
         box = BBox(SA[0.0, 0.0, 0.0], 2, 4, 3)   # x ∈ [0,2], y ∈ [0,4], z ∈ [0,3]
