@@ -24,4 +24,3 @@ jobs:
         with:
           lake-package-directory: lean
           axiom-audit: true
-          axiom-audit-root: GG
