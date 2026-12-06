@@ -32,6 +32,29 @@
         end
     end
 
+    @testset "far from the origin, near edges" begin
+        for T in (Float64, Float32)
+            o = T(1e4)
+            near = prevfloat(o)   # one ulp before the near edge
+            box2 = BBox(SA[o, o], T(1), T(1))
+            box3 = BBox(SA[o, o, o], T(1), T(1), T(1))
+            @test inside(SA[near, o], box2)
+            @test inside(SA[o, near], box2)
+            @test !inside(SA[o - T(5), o], box2)
+            @test !inside(SA[o, o - T(5)], box2)
+            @test inside(SA[near, o, o], box3)
+            @test inside(SA[o, near, o], box3)
+            @test inside(SA[o, o, near], box3)
+            @test !inside(SA[o - T(5), o, o], box3)
+            @test !inside(SA[o, o - T(5), o], box3)
+            @test !inside(SA[o, o, o - T(5)], box3)
+
+            c = Circle((o, T(5)), o)   # touches the origin
+            @test inside(Point(T(-1e-12), T(5)), c)
+            @test !inside(Point(T(-1), T(5)), c)
+        end
+    end
+
     @testset "3D" begin
         # `l`, `h` and `d` are the extents along x, y and z respectively.
         box = BBox(SA[0.0, 0.0, 0.0], 2, 4, 3)   # x ∈ [0,2], y ∈ [0,4], z ∈ [0,3]

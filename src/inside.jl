@@ -77,11 +77,12 @@ end
     (; origin, h, l) = box
     px, py = p[1], p[2]
     ox, oy = origin[1], origin[2]
-    @comp px < ox && return false
-    @comp py < oy && return false
-    # The far edge is tested against both scales: relative to its coordinate `ox + l`, and
-    # relative to the extent `l`. A point is rejected only if both tests say it is outside, so
-    # round-off in `ox + l` (far from the origin) and a far edge near zero are both tolerated.
+    # Each edge is tested against both scales: relative to its coordinate (`ox`, `ox + l`), and
+    # relative to the extent `l`, via the offset from the origin. A point is rejected only if
+    # both tests say it is outside, so round-off in the coordinate (far from the origin) and an
+    # edge near zero are both tolerated.
+    (@comp px < ox) && (@comp (px - ox) + l < l) && return false
+    (@comp py < oy) && (@comp (py - oy) + h < h) && return false
     (@comp px > ox + l) && (@comp px - ox > l) && return false
     (@comp py > oy + h) && (@comp py - oy > h) && return false
     return true
@@ -91,9 +92,9 @@ end
     (; origin, h, l, d) = box
     px, py, pz = p[1], p[2], p[3]
     ox, oy, oz = origin[1], origin[2], origin[3]
-    @comp px < ox && return false
-    @comp py < oy && return false
-    @comp pz < oz && return false
+    (@comp px < ox) && (@comp (px - ox) + l < l) && return false
+    (@comp py < oy) && (@comp (py - oy) + h < h) && return false
+    (@comp pz < oz) && (@comp (pz - oz) + d < d) && return false
     (@comp px > ox + l) && (@comp px - ox > l) && return false
     (@comp py > oy + h) && (@comp py - oy > h) && return false
     (@comp pz > oz + d) && (@comp pz - oz > d) && return false
