@@ -29,18 +29,38 @@ function inside end
 )
 
 # A point lies within a convex polygon iff it stays on the same side of every edge, with the
-# vertices taken in order around the boundary. A vanishing cross product puts the point on an
-# edge, which counts as inside. The test is blind to the winding direction.
+# vertices taken in order around the boundary. The test is blind to the winding direction.
+#
+# Each side is judged by `cross2` divided by the squared edge length, i.e. the signed distance
+# of `p` from the edge's line as a fraction of the edge length, so the tolerance is the same
+# all along the edge and does not depend on the size of the polygon. Zero-length edges carry
+# no side and are skipped. When every edge reads zero within the tolerance (the vertices and
+# `p` are collinear, or nearly so for a sliver polygon), `p` is inside iff it lies within the
+# bounding box of the vertices, which for collinear vertices is the segment they span.
 @inline function _inside_convex(p, vertices::Tuple)
     n = length(vertices)
+    𝐩 = coords(p)
     has_neg = false
     has_pos = false
     for i in eachindex(vertices)
-        d = cross2(vertices[i], vertices[i % n + 1], p)
-        has_neg |= lt_r(d, zero(d))
-        has_pos |= gt_r(d, zero(d))
+        𝐚 = coords(vertices[i])
+        𝐛 = coords(vertices[i % n + 1])
+        scale = sum(abs2, 𝐛 - 𝐚)
+        iszero(scale) && continue
+        side = cross2(𝐚, 𝐛, 𝐩) / scale
+        isquasizero(side) && continue
+        has_neg |= side < zero(side)
+        has_pos |= side > zero(side)
     end
-    return !(has_neg && has_pos)
+    (has_neg || has_pos) && return !(has_neg && has_pos)
+    return _inside_vertex_bbox(𝐩, vertices)
+end
+
+# Inclusive test of `𝐩` against the axis-aligned bounding box of `vertices`.
+@inline function _inside_vertex_bbox(𝐩, vertices::Tuple)
+    xmin, xmax = extrema(v -> coords(v)[1], vertices)
+    ymin, ymax = extrema(v -> coords(v)[2], vertices)
+    return leq_r(xmin, 𝐩[1]) && leq_r(𝐩[1], xmax) && leq_r(ymin, 𝐩[2]) && leq_r(𝐩[2], ymax)
 end
 
 # Objects carrying a bounding box are rejected cheaply before the exact test runs.

@@ -54,6 +54,52 @@ end
     reversed = Triangle(Point(0.0, 0.0), Point(0.0, 1.0), Point(1.0, 0.0))
     @test inside(Point(0.1, 0.1), reversed)
     @test !inside(Point(0.9, 0.9), reversed)
+
+    @test @inferred(inside(Point(0.1f0, 0.1f0), Triangle(Point(0.0f0, 0.0f0), Point(1.0f0, 0.0f0), Point(0.0f0, 1.0f0))))
+end
+
+@testset "convex containment scales with geometry" begin
+    for s in (1.0e-9, 1.0e-7, 1.0, 1.0e7)
+        t = Triangle(Point(0.0, 0.0), Point(s, 0.0), Point(0.0, s))
+        @test inside(Point(s / 4, s / 4), t)
+        @test inside(Point(s / 2, s / 2), t)          # on the hypotenuse
+        @test !inside(Point(5s, 5s), t)
+        @test !inside(Point(-3s, -3s), t)
+
+        trap = Trapezoid((0.0, 0.0), 2s, 3s, 4s)
+        @test inside(Point(s, s), trap)
+        @test inside(Point(3.5s, s), trap)            # on the slanted leg
+        @test !inside(Point(3.6s, s), trap)
+        @test !inside(Point(-3s, -3s), trap)
+    end
+end
+
+@testset "points within round-off outside a vertex are inside" begin
+    # Offsets of about `eps` relative to the shape put the point on the boundary up to
+    # round-off, however close it lies to a vertex.
+    for T in (Float64, Float32)
+        o = T(0.1)
+        t = Triangle(Point(o, o), Point(o + 1, o), Point(o, o + 1))
+        @test inside(Point(o, prevfloat(o)), t)
+        @test inside(Point(prevfloat(o), o), t)
+        @test inside(Point(o + 1, prevfloat(o)), t)
+        @test inside(Point(o + T(0.5), prevfloat(o)), t)
+        @test !inside(Point(o, o - T(0.01)), t)
+
+        trap = Trapezoid((o, o), one(T), one(T), T(1.5))
+        @test inside(Point(o, prevfloat(o)), trap)
+        @test inside(Point(prevfloat(o), o), trap)
+        @test inside(Point(prevfloat(o), o + 1), trap)
+        @test !inside(Point(o - T(0.01), o), trap)
+    end
+end
+
+@testset "collinear triangle contains only its segment" begin
+    t = Triangle(Point(0.0, 0.0), Point(1.0, 0.0), Point(2.0, 0.0))
+    @test inside(Point(1.5, 0.0), t)
+    @test !inside(Point(5.0, 0.0), t)
+    @test !inside(Point(-1.0, 0.0), t)
+    @test !inside(Point(1.0, 0.1), t)
 end
 
 @testset "In Trapezoid?" begin
