@@ -76,8 +76,10 @@ end
     ox, oy = origin[1], origin[2]
     @comp px < ox && return false
     @comp py < oy && return false
-    @comp px > ox + l && return false
-    @comp py > oy + h && return false
+    # Measured from the origin so that the tolerance scales with the box extent, not with the
+    # (possibly near-zero) coordinate of the far side.
+    @comp px - ox > l && return false
+    @comp py - oy > h && return false
     return true
 end
 
@@ -88,9 +90,9 @@ end
     @comp px < ox && return false
     @comp py < oy && return false
     @comp pz < oz && return false
-    @comp px > ox + l && return false
-    @comp py > oy + h && return false
-    @comp pz > oz + d && return false
+    @comp px - ox > l && return false
+    @comp py - oy > h && return false
+    @comp pz - oz > d && return false
     return true
 end
 

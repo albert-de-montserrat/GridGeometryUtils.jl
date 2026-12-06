@@ -178,14 +178,14 @@ end
 end
 
 @testset "hexagon boundary is inside" begin
-    for θ in (0.0, π / 7, π / 2), T in (Float64, Float32)
-        hex = Hexagon((T(1), T(-2)), T(2); θ = T(θ))
+    for R in (2.0,), θ in range(0, 2π; length = 361), T in (Float64, Float32)
+        hex = Hexagon((T(1), T(-2)), T(R); θ = T(θ))
         v = hex.vertices
         for i in 1:6
             j = i % 6 + 1
             @test inside(Point(v[1, i], v[2, i]), hex)
             @test inside(Point((v[1, i] + v[1, j]) / 2, (v[2, i] + v[2, j]) / 2), hex)
-            @test !inside(Point(T(1) + 1.01f0 * (v[1, i] - 1), T(-2) + 1.01f0 * (v[2, i] + 2)), hex)
+            @test !inside(Point(T(1) + T(1.01) * (v[1, i] - 1), T(-2) + T(1.01) * (v[2, i] + 2)), hex)
         end
     end
 end
