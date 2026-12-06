@@ -8,3 +8,4 @@
 *.jl.*.cov
 *.jl.mem
 lcov.info
+/lean/.lake/
