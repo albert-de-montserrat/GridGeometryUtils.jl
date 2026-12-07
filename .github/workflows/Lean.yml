@@ -16,7 +16,7 @@ jobs:
   proofs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Reject unfinished proofs
         working-directory: lean
         run: "! grep -rnE '\\b(sorry|admit|axiom)\\b' GridGeometryLean GridGeometryLean.lean"
