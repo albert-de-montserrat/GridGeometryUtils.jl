@@ -55,4 +55,7 @@ export intersecting_area
 include("inside.jl")
 export inside
 
+include("cubedsphere.jl")
+export CubedSphereFrames, cubedsphere_direction, cubedsphere_locate
+
 end # module GridGeometryUtils
