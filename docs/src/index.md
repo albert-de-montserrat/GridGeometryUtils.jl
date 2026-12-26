@@ -38,6 +38,7 @@ false
 - [Shapes](@ref) — what each type represents, and where it is anchored.
 - [Predicates and measures](@ref) — `inside`, `area`, `perimeter` and `volume`.
 - [Intersections](@ref) — segment crossings and rectangle chords.
+- [Cubed sphere](@ref) — maps between directions and the six panels of the unit sphere.
 - [Tolerant comparisons](@ref) — the floating-point tolerance every predicate is built on.
 - [API reference](@ref) — every exported name.
 

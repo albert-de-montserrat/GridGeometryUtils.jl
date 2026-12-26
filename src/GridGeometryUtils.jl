@@ -3,11 +3,13 @@
 
 Geometric primitives and predicates for working with shapes on rectangular grids: point
 containment ([`inside`](@ref)), measures ([`area`](@ref), [`perimeter`](@ref),
-[`volume`](@ref)), and segment/rectangle intersection ([`intersection`](@ref),
-[`boundary_param`](@ref), [`intersecting_area`](@ref)).
+[`volume`](@ref)), segment/rectangle intersection ([`intersection`](@ref),
+[`boundary_param`](@ref), [`intersecting_area`](@ref)), and the panel maps of a cubed sphere
+([`cubedsphere_direction`](@ref), [`cubedsphere_locate`](@ref)).
 
 Comparisons throughout are made up to a relative tolerance of about `1000 * eps`, so points
-within round-off of a boundary are treated as lying on it.
+within round-off of a boundary are treated as lying on it. The exception is
+[`cubedsphere_locate`](@ref), which compares exactly to assign every direction to one panel.
 """
 module GridGeometryUtils
 
