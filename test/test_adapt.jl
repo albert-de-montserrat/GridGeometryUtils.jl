@@ -34,6 +34,7 @@ end
         Sphere((0.0, 0.0, 0.0), 1.0),
         Ellipse((0.0, 0.0), 1.0, 2.0; θ = 0.3),
         Layering((0.0, 0.0), 1.0, 0.5; θ = 0.3, perturb_amp = 0.1, perturb_width = 2.0),
+        CubedSphereFrames(),
     )
 
     @testset "$(nameof(typeof(shape)))" for shape in shapes
@@ -57,6 +58,10 @@ end
         @test rect isa Rectangle{Float32}
         @test area(rect) ≈ 8
         @test intersecting_area(Point(-1.0f0, 0.0f0), Point(1.0f0, 0.0f0), rect) ≈ 4
+
+        frames = adapt(Float32Adaptor(), CubedSphereFrames())
+        @test frames isa CubedSphereFrames{Float32}
+        @test cubedsphere_locate(Point(0.0f0, 2.0f0, 0.0f0), frames) === (2, 0.5f0, 0.5f0)
     end
 end
 

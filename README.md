@@ -178,6 +178,19 @@ julia> intersecting_area(Point(1.0, 0.0), Point(-1.0, 0.0), r)   # the upper hal
 
 Both queries work on a rotated rectangle, naming its edges in its own frame.
 
+## Cubed sphere
+
+An equiangular cubed sphere splits the unit sphere into six panels, each with coordinates
+`(a, b)` in `[0, 1]²`. `cubedsphere_direction` maps a panel point to its direction, and
+`cubedsphere_locate` finds the panel and coordinates of a direction:
+
+```julia-repl
+julia> frames = CubedSphereFrames();
+
+julia> cubedsphere_locate(Point(0, 3, 0), frames)
+(2, 0.5, 0.5)
+```
+
 ## Moving shapes to a GPU
 
 Every shape is registered with `Adapt`, so `adapt` rebuilds it with converted storage:
@@ -211,7 +224,8 @@ follows the shape however small it is.
 
 The `lean/` directory holds Lean 4 + Mathlib proofs of the package's geometric logic. They
 model the vector primitives, the tolerance predicates, convex-polygon containment, segment
-crossing, rectangle chord areas and the shape area formulas over exact real arithmetic.
+crossing, rectangle chord areas, the shape area formulas and the cubed-sphere panel maps
+over exact real arithmetic.
 Randomized property tests in `test/test_properties.jl` mirror these statements for the
 Julia implementation. The proofs do not cover floating-point rounding: they establish the
 algorithms, not the behavior of `Float64` arithmetic. To check them:

@@ -2,5 +2,6 @@ import GridGeometryLean.Areas
 import GridGeometryLean.BoundaryArea
 import GridGeometryLean.Comparisons
 import GridGeometryLean.Convex
+import GridGeometryLean.CubedSphere
 import GridGeometryLean.Segments
 import GridGeometryLean.Vec

@@ -18,6 +18,7 @@ makedocs(
         "Shapes" => "shapes.md",
         "Predicates and measures" => "measures.md",
         "Intersections" => "intersections.md",
+        "Cubed sphere" => "cubed_sphere.md",
         "Tolerant comparisons" => "comparisons.md",
         "API reference" => "api.md",
     ],

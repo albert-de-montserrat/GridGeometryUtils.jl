@@ -35,6 +35,39 @@ end
 shoelace(vs) = sum(i -> xcross((0, 0), vs[i], vs[i % length(vs) + 1]), eachindex(vs)) / 2
 polyperimeter(vs) = sum(i -> bigdist(vs[i], vs[i % length(vs) + 1]), eachindex(vs))
 
+dot3(u, v) = sum(u .* v)
+cross3(u, v) = SVector(u[2] * v[3] - u[3] * v[2], u[3] * v[1] - u[1] * v[3], u[1] * v[2] - u[2] * v[1])
+
+# Rotation matrix of a uniformly distributed random unit quaternion.
+function randrotation(T)
+    q = SVector(ntuple(_ -> randn(rng), 4))
+    w, x, y, z = q / sqrt(sum(abs2, q))
+    return SMatrix{3, 3, T}(
+        1 - 2 * (y^2 + z^2), 2 * (x * y + w * z), 2 * (x * z - w * y),
+        2 * (x * y - w * z), 1 - 2 * (x^2 + z^2), 2 * (y * z + w * x),
+        2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x^2 + y^2),
+    )
+end
+
+# The canonical cubed-sphere frames, or a randomly rotated copy of them.
+function randframes(T)
+    F = CubedSphereFrames{T}()
+    rand(rng) < 0.25 && return F
+    R = randrotation(T)
+    return CubedSphereFrames(map(v -> R * v, F.n), map(v -> R * v, F.e1), map(v -> R * v, F.e2))
+end
+
+# A direction of random length whose two largest `|n[k] ⋅ d|` differ by at least 1% of the
+# largest, which keeps it clear of the panel edges of `F`.
+function randinterior(T, F)
+    while true
+        d = SVector(ntuple(_ -> uniform(T, -1, 1), 3)) * T(10.0^rand(rng, -6:6))
+        x, y, _ = sort([abs(dot3(F.n[k], d)) for k in (1, 2, 5)]; rev = true)
+        x - y ≥ 0.01 * x > 0 && return d
+    end
+    return
+end
+
 @testset "properties mirroring the Lean proofs" begin
     @testset "$T" for T in (Float64, Float32)
         tol = 1000 * eps(T)
@@ -208,6 +241,65 @@ polyperimeter(vs) = sum(i -> bigdist(vs[i], vs[i % length(vs) + 1]), eachindex(v
                 @test perimeter(trap) ≈ polyperimeter(tv) rtol = rtol
 
                 @test perimeter(Ellipse(randpoint(T, -10, 10), radius, radius)) ≈ 2 * T(π) * radius rtol = 16 * eps(T)
+            end
+        end
+
+        @testset "cubed-sphere frames: canonical_cubeAligned, canonical_rightHanded" begin
+            C = CubedSphereFrames{T}()
+            # The construction of `F` itself checks the alignment, within the tolerance.
+            for F in (C, ntuple(_ -> randframes(T), NCASES)...), p in 1:6
+                n, e1, e2 = F.n[p], F.e1[p], F.e2[p]
+                atol = 16 * eps(T)
+                for u in (n, e1, e2)
+                    @test dot3(u, u) ≈ 1 atol = atol
+                    @test count(m -> isapprox(m, u; atol), F.n) == 1
+                    @test count(m -> isapprox(m, -u; atol), F.n) == 1
+                end
+                @test maximum(abs, (dot3(n, e1), dot3(n, e2), dot3(e1, e2))) ≤ atol
+                @test cross3(e1, e2) ≈ n atol = atol
+            end
+        end
+
+        @testset "cubed-sphere direction: direction_unit" begin
+            for _ in 1:NCASES
+                F, p = randframes(T), rand(rng, 1:6)
+                a, b = uniform(T, -0.49, 1.49), uniform(T, -0.49, 1.49)
+                d = cubedsphere_direction(p, a, b, F)
+                @test dot3(d, d) ≈ 1 atol = 16 * eps(T)
+            end
+        end
+
+        @testset "cubed-sphere location: locate_pos, locate_range, locate_scale" begin
+            for _ in 1:NCASES
+                F = randframes(T)
+                d = randinterior(T, F)
+                p, a, b = cubedsphere_locate(d, F)
+                c = dot3(F.n[p], d)
+                @test c > 0
+                @test all(k -> dot3(F.n[k], d) ≤ c, 1:6)
+                # The arguments of `atan` lie in [-1, 1], so `a` and `b` need no clamping.
+                @test max(abs(dot3(F.e1[p], d)), abs(dot3(F.e2[p], d))) ≤ c
+                @test 0 ≤ a ≤ 1
+                @test 0 ≤ b ≤ 1
+
+                q, a2, b2 = cubedsphere_locate(uniform(T, 0.1, 10) * d, F)
+                @test q == p
+                @test a2 ≈ a atol = 16 * eps(T)
+                @test b2 ≈ b atol = 16 * eps(T)
+            end
+        end
+
+        @testset "cubed-sphere round trips: locate_direction_interior, direction_locate" begin
+            for _ in 1:NCASES
+                F, p = randframes(T), rand(rng, 1:6)
+                a, b = uniform(T, 0.01, 0.99), uniform(T, 0.01, 0.99)
+                q, a2, b2 = cubedsphere_locate(cubedsphere_direction(p, a, b, F), F)
+                @test q == p
+                @test a2 ≈ a atol = 32 * eps(T)
+                @test b2 ≈ b atol = 32 * eps(T)
+
+                d = randinterior(T, F)
+                @test cubedsphere_direction(cubedsphere_locate(d, F)..., F) ≈ d / sqrt(dot3(d, d)) atol = 32 * eps(T)
             end
         end
     end
